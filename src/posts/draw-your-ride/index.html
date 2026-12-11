@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手绘过山车 · 画一条轨道，自己坐一遍</title>
+<meta name="date" content="2026-12-12">
+<meta name="description" content="用鼠标或手指画一条线，把它变成一条 3D 过山车轨道。坐到第一排，看看车能不能冲过自己画的第二个坡。">
+<meta name="tags" content="游戏, 小作品, 3D">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#f8f6ee;color:#192f32;font:16px/1.85 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:990px;margin:auto;padding:clamp(20px,4vw,48px) clamp(18px,4vw,42px) 68px}
+a{color:#a1341b;text-underline-offset:.22em}
+.back,.note{font-size:14px;color:#516366}
+.kicker{margin:2.5em 0 .6em;color:#b3371c;font:600 12px/1.5 Menlo,monospace;letter-spacing:.16em}
+h1{font-size:clamp(36px,6vw,58px);letter-spacing:.045em;line-height:1.18;margin:0}
+h2{font-size:24px;margin:1.6em 0 .4em}
+p{max-width:44em;margin:.7em 0}
+.lead{font-size:clamp(17px,1.72vw,20px);max-width:35em;margin:1em 0}
+.play{display:inline-block;background:#ba3d1e;color:white;text-decoration:none;font-weight:650;padding:10px 24px;border-radius:28px}
+.play:hover{background:#922a10}
+.cover{display:block;margin:28px 0 0}
+.cover img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 12px 30px #20392f12}
+a:focus-visible{outline:3px solid #187479;outline-offset:5px}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="/">← 回到首页</a>
+<p class="kicker">DRAW YOUR RIDE</p>
+<h1>手绘过山车</h1>
+<p class="lead">先画一个高坡，接一段长长的下坡，再把第二个坡画得比第一个还高。坐到第一排，你觉得车能冲上去吗？</p>
+<a class="play" href="play/">去画一条轨道 →</a>
+<a class="cover" href="play/" aria-label="打开手绘过山车"><img src="cover.jpg" width="1800" height="1125" alt="海岛上的橙色过山车轨道绕出一个回环，左下角是对应的手绘线条"></a>
+<h2>先坐一遍，再自己画</h2>
+<p>点「开始乘坐」就能坐上预设的过山车。到回环前，试着打开「慢动作」，再点「第一人称」切到追随视角，看车厢怎样翻过去。</p>
+<p>点「画轨道」，用鼠标或手指从左往右一笔画完。绿点是起点，红点是终点。松手后点「完成绘制」，可以拖动画面换个角度看，也可以直接坐上去。右上角的重置按钮会恢复预设轨道。</p>
+<h2>为什么车会倒滑？</h2>
+<p>开头有一段牵引，之后车靠下坡积攒的速度爬上下一段。上坡会减速，阻力也会消耗能量。只要速度在坡顶之前降到零，车就会往回滑。把第二个坡画低一点，再试一次。</p>
+<p class="note">需要支持 WebGL 2 的浏览器。轨道由手绘线条生成，运动采用简化的重力与阻力计算。画出的线条只在当前页面使用。</p>
+</main>
+</body>
+</html>
