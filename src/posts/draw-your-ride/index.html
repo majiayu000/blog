@@ -21,8 +21,8 @@ p{max-width:44em;margin:.7em 0}
 .lead{font-size:clamp(17px,1.72vw,20px);max-width:35em;margin:1em 0}
 .play{display:inline-block;background:#ba3d1e;color:white;text-decoration:none;font-weight:650;padding:10px 24px;border-radius:28px}
 .play:hover{background:#922a10}
-.cover{display:block;margin:28px 0 0}
-.cover img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 12px 30px #20392f12}
+#trailer{display:block;width:100%;height:auto;aspect-ratio:16/9;margin:24px 0 0;border-radius:16px;background:#132e31;box-shadow:0 12px 30px #20392f12;scroll-margin-top:24px}
+.play+.play{margin-top:8px}
 a:focus-visible{outline:3px solid #187479;outline-offset:5px}
 </style>
 </head>
@@ -34,16 +34,18 @@ a:focus-visible{outline:3px solid #187479;outline-offset:5px}
 <p class="lead">先画一个高坡，接一段长长的下坡，再把第二个坡画得比第一个还高。坐到第一排，你觉得车能冲上去吗？</p>
 <a class="play" href="play/">去画一条轨道 →</a>
 <a class="play" href="play/?view=discover">逛地图广场 →</a>
-<a class="cover" href="play/" aria-label="打开手绘过山车"><img src="cover.jpg" width="1800" height="1125" alt="海岛上的橙色过山车轨道绕出一个回环，左下角是对应的手绘线条"></a>
+<video id="trailer" controls playsinline preload="none" width="1280" height="720" poster="trailer.jpg" aria-label="云岭断崖，第一排视角的十秒俯冲"><source src="trailer.mp4" type="video/mp4"><a href="trailer.mp4">观看十秒俯冲</a></video>
+<p class="note"><a href="trailer.mp4">十秒俯冲</a>取自「云岭断崖」第 8 到 18 秒的轨迹，在 Blender 里重新制作了峡谷和棚洞。游戏会按你的操作实时绘制，画面与短片有所不同。</p>
 <h2>先坐一遍，再自己画</h2>
 <p>点「开始乘坐」，坐上「云岭断崖」的第一排。车头在崖边停一下，眼前是山谷和几乎垂直的下坡。移动鼠标或轻点画面能唤回控制栏，点「声音」可静音。想坐原来那条路线，可以去地图广场找「海岛过山车」。到回环前，试着打开「慢动作」，再点「第一人称」切到追随视角，看车厢怎样翻过去。</p>
 <p>点「画轨道」，用鼠标或手指从左往右一笔画完。绿点是起点，红点是终点。松手后点「完成绘制」，可以拖动画面换个角度看，也可以直接坐上去。右上角的重置按钮会恢复预设轨道。</p>
 <h2>为什么车会倒滑？</h2>
 <p>开头有一段牵引，之后车靠下坡积攒的速度爬上下一段。上坡会减速，阻力也会消耗能量。只要速度在坡顶之前降到零，车就会往回滑。把第二个坡画低一点，再试一次。</p>
 <h2>把这趟车送给朋友</h2>
-<p>自己画的轨道试乘到站后，可以发布到地图广场，也可以选「仅链接」发给朋友。点星星收藏喜欢的图，去「我的票夹」就能找到。坐完别人的车，还可以改画一版。如果自己的车在半路倒滑，点「请朋友帮我修」就能发一份副本，请朋友改好再发回来。</p>
+<p>地图社区已连接时，自己画的轨道试乘到站后，可以发布到地图广场，也可以选「仅链接」发给朋友。点星星收藏喜欢的图，去「我的票夹」就能找到。坐完别人的车，还可以改画一版。如果自己的车在半路倒滑，点「请朋友帮我修」就能发一份副本，请朋友改好再发回来。</p>
 <p>想比一比？试试<a href="play/?view=repair">每日修轨</a>，只动第二个坡，看能把它留多高。也可以在地图详情里挑战抓拍，在三个指定瞬间按下快门。成绩在<a href="play/?view=board">排行榜</a>里查看。</p>
 <p class="note">3D 画面需要 WebGL 2。草稿、车票和照片只存于本机，轨道在主动发布时上传。游戏通过本浏览器的匿名存档 Cookie 关联作品、收藏和乘坐记录。公开地图和挑战成绩会显示系统分配的昵称。清除网站数据可能失去对已发布作品的管理权限。</p>
+<p class="note">游戏和短片使用了 <a href="https://www.swisstopo.admin.ch/en/conditions-geodata">SWISSIMAGE © swisstopo</a> 航拍素材和 <a href="https://polyhaven.com/license">Poly Haven</a> 的山景与材质。短片混入了 Robo9418 在 Freesound 分享的<a href="https://freesound.org/people/Robo9418/sounds/856866/">机械声</a>和<a href="https://freesound.org/people/Robo9418/sounds/861702/">乘车录音</a>。</p>
 </main>
 </body>
 </html>
