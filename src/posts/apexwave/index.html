@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c1015">
+<title>极浪竞速 · 风之岬｜APEXWAVE 2.1</title>
+<meta name="date" content="2026-12-12">
+<meta name="description" content="一款打开浏览器就能玩的 3D 赛车游戏。开上 22.1 公里的海岛公路，飞过海边的跳台，或换一辆车去雨夜的霓虹港区跑一圈。">
+<meta name="tags" content="游戏, 小作品, 3D, 赛车">
+<style>
+:root{color-scheme:dark;--orange:#ff612a;--ink:#0c1015;--paper:#f6f5ef;--quiet:#abb4be}
+*{box-sizing:border-box}
+body{margin:0;color:var(--paper);background:var(--ink);font:16px/1.8 "PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1060px;margin:auto;padding:0 clamp(20px,4.5vw,56px) 64px}
+main a{color:#ff8c5f;text-underline-offset:.24em}
+main a:focus-visible,video:focus-visible{outline:3px solid #ffb89b;outline-offset:5px}
+.aw-top,.aw-intro,.aw-meta{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.aw-top{padding:21px 0;border-bottom:1px solid #ffffff24;font-size:14px}
+.aw-top a{color:var(--quiet);text-decoration:none}
+.aw-top a:hover{color:white}
+.aw-mark{display:flex;align-items:center;gap:.36em;font:italic 900 16px/1 "Helvetica Neue",Helvetica,sans-serif;letter-spacing:-.04em}
+.aw-mark svg{width:1.35em;fill:var(--orange)}
+.aw-mark small{font:600 11px/1 Menlo,monospace;letter-spacing:.01em;color:var(--quiet);margin-left:.46em}
+.aw-intro{align-items:flex-end;padding:clamp(29px,4.5vw,52px) 0 25px}
+.aw-intro h1{font-size:clamp(38px,5.25vw,68px);font-weight:950;line-height:1.15;letter-spacing:-.035em;transform:skewX(-8deg);transform-origin:bottom left;margin:0}
+.aw-intro h1 span{font-size:.61em;letter-spacing:.045em;color:var(--orange);white-space:nowrap}
+.aw-intro p{margin:14px 0 0;color:#cdd2d8;font-size:clamp(16px,1.48vw,19px);line-height:1.6;max-width:32em}
+.aw-play{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:1.55em;padding:.88em 1.85em;color:#120e0d;background:var(--orange);font-size:18px;font-weight:800;line-height:1.35;text-decoration:none;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);transition:background .18s}
+.aw-play:hover{background:#ff9166}
+.aw-play:focus-visible{background:white}
+.aw-play svg{height:1.15em;width:1.4em;stroke:currentColor;stroke-width:2.5;fill:none}
+.aw-film{margin:0}
+.aw-film video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#151a22;border-radius:4px}
+.aw-meta{font-size:13px;letter-spacing:.03em;color:var(--quiet);margin-top:10px;line-height:1.6}
+.aw-meta span:first-child::before{content:"";display:inline-block;width:.6em;height:.6em;margin-right:.62em;background:var(--orange);transform:skewX(-14deg)}
+.aw-copy{max-width:44em;margin-top:2.6em}
+.aw-copy h2{font-size:clamp(23px,3vw,30px);font-weight:750;letter-spacing:-.025em;line-height:1.45;margin:1.48em 0 .5em}
+.aw-copy p{margin:.7em 0;color:#d4d9df}
+.aw-copy kbd{white-space:nowrap;font:600 .83em/1.7 Menlo,monospace;color:#fff;border:1px solid #4b525a;padding:.08em .36em;border-radius:4px}
+.aw-copy .aw-fine{font-size:14px;color:var(--quiet);margin-top:2.1em}
+.aw-copy .aw-again{font-weight:700;display:inline-block;margin-top:12px}
+@media(max-width:780px){
+.aw-intro{flex-direction:column;align-items:flex-start;padding-bottom:21px;gap:19px}
+.aw-intro h1{font-size:clamp(31px,9.15vw,54px)}
+.aw-top{padding:17px 0}.aw-mark{font-size:14px}
+.aw-play{padding:.82em 1.6em;font-size:17px}
+.aw-meta{align-items:flex-start;gap:5px;flex-wrap:wrap}
+.aw-copy{margin-top:1.65em}.aw-copy h2{margin-top:1.28em}
+}
+</style>
+</head>
+<body>
+<main>
+<div class="aw-top">
+<a href="/">← 回到首页</a>
+<span class="aw-mark" lang="en"><svg viewBox="0 0 56 33" aria-hidden="true"><path d="M0 32 22 1h10L10 32zm15 0L37 1h8l11 31H45l-7-21-6 9h7l3 8H26l-3 4Z"/></svg>APEXWAVE <small>2.1</small></span>
+</div>
+<div class="aw-intro">
+<div>
+<h1>极浪竞速 <span>风之岬</span></h1>
+<p>对准日落公路两排彩旗之间的跳台，一脚油门能飞多远？</p>
+</div>
+<a class="aw-play" href="play/">开始驾驶 <svg viewBox="0 0 24 20" aria-hidden="true"><path d="m4 3 7 7-7 7m9-14 7 7-7 7"/></svg></a>
+</div>
+<figure class="aw-film">
+<video id="trailer" controls playsinline preload="none" width="1600" height="900" poster="cover.jpg" aria-label="极浪竞速游戏演示，展示车库、海岸飞跃、驾驶舱和霓虹港区">
+<source src="trailer.mp4" type="video/mp4">
+<a href="trailer.mp4">观看游戏演示</a>
+</video>
+<figcaption class="aw-meta"><span>29 秒游戏演示 · 游戏内逐帧录制</span><span>4 辆赛车　/　22.1 公里公路与土路</span></figcaption>
+</figure>
+<div class="aw-copy">
+<h2 id="drive">先飞一次，再跑一圈</h2>
+<p>选「金色时刻」，按住 <kbd>W</kbd> 出发，用 <kbd>A</kbd> 和 <kbd>D</kbd> 调整方向。错过了跳台，按住 <kbd>Z</kbd> 倒带，退到彩旗前再松手。想看落地时车头离地面有多近，按 <kbd>C</kbd> 切到驾驶舱。</p>
+<p>按 <kbd>Tab</kbd> 打开地图，选「环岛公路赛」，可以和另外三辆车跑完一圈，也可以单人计时。想试试湿路，从主菜单的「环道赛事」进入「霓虹港区」，看看路面上的灯影。</p>
+<h2 id="garage">同一抹橙色，换一层漆</h2>
+<p>回到出发页，按 <kbd>G</kbd> 进车库。选 AZUR C9，点「漆面」，在金属漆和缎面漆之间切换。拖动车身，沿着前轮拱看那条亮线，换成缎面漆后，亮线的边缘会柔和很多。</p>
+<p>把车开到海边，按 <kbd>T</kbd> 切到「雨后暮色」，再按 <kbd>V</kbd> 进入摄影模式。拖动镜头就能换角度，把车和海面一起拍下来。</p>
+<p class="aw-fine">需要支持 WebGL 2 的浏览器。手机建议横屏，使用屏幕上的方向键和油门。首次打开需加载约 23 MB，进度保存在当前浏览器。<a href="credits.txt">素材与许可</a></p>
+<a class="aw-again" href="play/">去日落公路试一圈 →</a>
+</div>
+</main>
+</body>
+</html>
