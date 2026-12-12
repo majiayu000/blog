@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>手绘过山车 · Silent Star</title>
-<meta name="description" content="画一条轨道，坐上你设计的 3D 过山车。试试能不能越过第二个坡顶。">
+<meta name="description" content="画一条轨道，坐上你设计的 3D 过山车。和朋友分享地图，挑战抓拍和每日修轨。">
 <link rel="canonical" href="https://blog.silencestar.com/posts/draw-your-ride/play/">
 <meta property="og:title" content="手绘过山车">
 <meta property="og:description" content="用鼠标或手指画一条线，在第一人称视角里坐一遍。">
@@ -12,57 +12,42 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#bfe5ea">
 <link rel="icon" href="data:,">
-<style>
-*{box-sizing:border-box}
-:root{--fg:#fff;--bg:#11181d;--ac:#ff643d;--pad:clamp(18px,3.1vw,56px);--edge:#ffffff52;--glass:#0e1c25b8}
-body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
-[hidden]{display:none!important}main,#studio,canvas{width:100%;height:100%;position:fixed;inset:0;border:0}
-canvas{touch-action:none;display:block}button{font:inherit;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
-button{font-size:14px;font-weight:550;color:inherit;border:1px solid var(--edge);background:var(--glass);border-radius:24px;height:42px;padding:0 17px;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background .21s,transform .21s;backdrop-filter:blur(18px);letter-spacing:.035em;white-space:nowrap}
-button:hover{transform:translateY(-2px);border-color:var(--ac)}button:focus-visible{outline:3px solid var(--ac);outline-offset:3px}button:disabled{opacity:.45;transform:none;cursor:default}
-button.accent,button[aria-pressed="true"]{color:#fff;background:var(--ac);border-color:transparent;box-shadow:0 4px 20px #0001}
-button.accent{font-weight:650;padding:0 22px;height:48px;font-size:15px}
-svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.hud{display:flex;position:fixed;justify-content:space-between;align-items:flex-start;top:max(3.65vh,env(safe-area-inset-top));left:var(--pad);right:var(--pad);pointer-events:none;gap:21px;z-index:5}
-h1,p{margin:0}.signature{text-shadow:0 1px 20px var(--bg);display:flex;gap:14px;align-items:center}
-.index{font:500 16px/1 Menlo,monospace;display:grid;place-items:center;color:white;background:var(--ac);width:44px;height:44px;border-radius:14px;text-shadow:none}
-h1{font-size:clamp(19px,2vw,27px);line-height:1.25;letter-spacing:.095em}.sub{font:600 10px/1.2 Menlo,monospace;letter-spacing:.155em;margin-top:6px;opacity:.8}
-.actions,#tools,#controls{display:flex;gap:9px;align-items:center;justify-content:center;flex-wrap:wrap}
-.actions{justify-content:flex-end}.icon{width:42px;padding:0}
-#bar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(3.92vh,calc(13px + env(safe-area-inset-bottom)));width:calc(100% - 30px);pointer-events:none;display:grid;gap:13px;justify-items:center}
-#hint{font-size:12px;letter-spacing:.06em;text-align:center;text-shadow:0 1px 7px var(--bg),0 0 18px var(--bg);font-weight:500}
-#readout{position:fixed;left:var(--pad);top:calc(max(3.65vh,env(safe-area-inset-top)) + 77px);display:flex;gap:23px;pointer-events:none;z-index:3}
-#readout b{font:500 21px Menlo,monospace;display:block;letter-spacing:-.035em}
-#readout small{font-size:11px;opacity:.8;letter-spacing:.09em}
-#readout div{text-shadow:0 0 10px var(--bg)}
-#msg{z-index:5;position:fixed;top:17%;left:50%;transform:translateX(-50%);border-radius:22px;background:#0b1b29dc;color:white;font-size:13px;padding:10px 17px;pointer-events:none;white-space:nowrap}
-@media(max-width:830px){#tools{position:fixed;top:calc(max(3.65vh,env(safe-area-inset-top)) + 59px);right:var(--pad)}#readout{top:calc(max(3.65vh,env(safe-area-inset-top)) + 59px);gap:12px}#readout b{font-size:15px}#readout small{font-size:10px}.hud{gap:5px}.index{height:37px;width:37px;font-size:13px;border-radius:12px}.signature{gap:10px}h1{font-size:18px}.sub{font-size:8px;letter-spacing:.065em}.actions,#controls,#tools{gap:6px}button{font-size:12px;padding:0 12px;height:37px}.icon{width:37px;height:37px}button.accent{font-size:13px;height:40px;padding:0 15px}#hint{font-size:11px}#bar{gap:9px}#msg{top:22%;font-size:12px}}
-@media(max-width:540px){#tools button{font-size:11px;height:32px;padding:0 9px}#bar{width:96%}}
-@media(max-height:570px){.hud{top:9px}#bar{bottom:10px}#hint{display:none}#readout{top:68px}}
-
-.index {text-decoration:none}
-.index svg {width:26px;height:26px}
-#unavailable {position:fixed;inset:0;background:#fcf9ee;color:#17363d;display:grid;place-content:center;text-align:center;gap:12px;padding:24px;z-index:8}
-#unavailable a {color:#aa351b}
-</style>
-<script defer src="game.js"></script>
+<link rel="stylesheet" href="community.css?v=2">
+<script defer src="game.js?v=2"></script>
 </head>
-<body>
-<main id="studio" aria-label="三维过山车和轨道画板"></main>
+<body class="island">
+<section id="classic" aria-label="海岛过山车">
+<div id="studio" aria-label="三维过山车和轨道画板"><canvas id="sketch" width="1040" height="426" aria-label="轨道画板"></canvas></div>
 <header class="hud">
   <div class="signature">
     <a class="index" href="/posts/draw-your-ride/" title="玩法说明" aria-label="返回玩法说明"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 20C7 20 6 6 11 6s2 13 8 13c5 0 5-7 1-7s-3 8 5 8M4 23h20M10 22V10M14 22v-6"/></svg></a>
     <div><h1>手绘过山车</h1><div class="sub">DRAW YOUR RIDE</div></div>
   </div>
   <div class="actions">
-    <div id="tools"></div>
+    <button class="openPark" data-a="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3zM8 3v15M16 6v15"/></svg>地图广场</button>
+    <div id="tools"><button id="islandNight">夜景</button><button id="islandSound">声音</button></div>
     <button class="icon" id="restart" title="重置为预设轨道" aria-label="重置为预设轨道"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1.6 7.5"/></svg></button>
   </div>
 </header>
-<div id="readout"></div>
-<div id="bar"><div id="hint"></div><div id="controls"></div></div>
+<div id="readout"><div><b>0</b><small>时速 km/h</small></div><div><b>6.2</b><small>轨道高度 m</small></div><div><b>0%</b><small>进度</small></div></div>
+<div id="bar">
+  <div id="hint"></div>
+  <div id="controls">
+    <button id="islandSketch">画轨道</button>
+    <button id="islandStart" class="accent">开始乘坐</button>
+    <button id="islandView">全景</button>
+    <button id="islandSlow">慢动作</button>
+  </div>
+  <div id="extras"><button id="islandMore">地图详情</button><button id="islandRestore" hidden>恢复草稿</button><button data-a="repair">每日修轨</button><button data-a="board">排行榜</button><button data-a="mine">我的票夹</button></div>
+</div>
 <div id="msg" role="status" hidden></div>
-<div id="unavailable" hidden><p>当前浏览器无法使用 WebGL 2，请启用硬件加速或换一个浏览器。</p><a href="/posts/draw-your-ride/">返回作品页</a></div>
+</section>
+<header id="nav" hidden></header>
+<main id="app" hidden></main>
+<footer id="foot" hidden></footer>
+<dialog id="modal"></dialog>
+<div id="note" role="status" aria-live="polite"></div>
+<section id="riding" hidden aria-label="乘坐中"></section>
 <noscript>体验手绘过山车需要启用 JavaScript。</noscript>
 </body>
 </html>
