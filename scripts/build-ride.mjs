@@ -1,8 +1,17 @@
 // Keep the same deployable path and include the Three.js license in the standalone browser bundle.
 import { resolve } from "node:path";
+import { seeds, simulate } from "../lib/ride/engine.js";
+// Built-in cards should not each allocate a full physics replay on gallery entry.
+const previews = Object.fromEntries(
+  seeds.map(({ id, points }) => {
+    const { peak, loops, duration, photo, top } = simulate(points);
+    return [id, { peak, loops, duration, photo, top }];
+  }),
+);
 const root = resolve(import.meta.dirname, "..");
 const result = await Bun.build({
   entrypoints: [resolve(root, "lib/ride/app.js")],
+  define: { __RIDE_PREVIEWS__: JSON.stringify(previews) },
   minify: true,
   format: "iife",
   target: "browser",

@@ -1516,7 +1516,8 @@ textarea {
 .ridebar div {
   background: #ffb330;
   height: 5px;
-  width: 0;
+  transform-origin: left;
+  transform: scaleX(0);
 }
 .ridebottom {
   bottom: max(25px, calc(16px + env(safe-area-inset-bottom)));
