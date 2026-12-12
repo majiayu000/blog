@@ -3668,3 +3668,62 @@ body.island #classic {
     height: 29px;
   }
 }
+
+/* Let the front-row view fill the screen when the rider isn't using controls. */
+#riding .ridehead > div:first-child,
+#riding .onscreen,
+#riding .ridebar,
+#riding .ridetools,
+#riding .sceneActions button,
+#riding:after {
+  transition: opacity 0.38s ease;
+}
+#riding.quiet .ridehead > div:first-child,
+#riding.quiet .onscreen,
+#riding.quiet .ridebar,
+#riding.quiet .ridetools,
+#riding.quiet .sceneActions button:not([data-a="stop"]),
+#riding.quiet:after {
+  opacity: 0;
+  pointer-events: none;
+}
+#riding.quiet .sceneActions [data-a="stop"] {
+  opacity: 0.45;
+}
+#riding.quiet .sceneActions [data-a="stop"]:hover {
+  opacity: 1;
+}
+#classic .signature,
+#classic #readout,
+#classic #hint {
+  color: #fff;
+  text-shadow:
+    0 1px 2px #182921,
+    0 2px 9px #082524,
+    0 1px 20px #061a23;
+}
+#classic #hint {
+  background: #1025218f;
+  padding: 5px 14px;
+  border-radius: 16px;
+}
+#classic.editing #hint {
+  color: var(--dark);
+  text-shadow: none;
+  background: #fffdf0eb;
+}
+#classic #islandSound[aria-pressed="true"] {
+  background: #164642e8;
+}
+#classic .hud::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: 170px;
+  background: linear-gradient(#08182766, transparent);
+  z-index: -1;
+  pointer-events: none;
+}
+#classic .hud {
+  z-index: 2;
+}

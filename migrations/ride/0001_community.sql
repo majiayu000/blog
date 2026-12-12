@@ -26,6 +26,7 @@ CREATE INDEX IF NOT EXISTS track_owner ON tracks(owner, created DESC);
 
 -- Official geometry is defined once in the shared engine. There are no demo accounts or synthetic votes.
 INSERT OR IGNORE INTO tracks(id,title,theme,visibility,created) VALUES
+ ('summit','云岭断崖','alpine','public',0),
  ('island','海岛过山车','island','public',0),
  ('sky','云海大回环','alpine','public',0),
  ('amber','橘子海快线','sunset','public',0),
