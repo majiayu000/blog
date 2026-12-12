@@ -42,3 +42,9 @@ git diff --check
 默认发车手势会启动浏览器合成的风声、轮轨、链条和刹车声，静音选择保存在本机。自由乘坐时约 2.4 秒后淡出界面，鼠标移动、按键聚焦或轻点可唤回。保留退出入口和减少动态时的全景视角。无 WebGL 2 时仅显示二维兼容画面。
 
 构建会将 lib/ride/assets 中的纹理随游戏打包，无外部网络请求。已有本地数据库会在下次本地启动时通过 INSERT OR IGNORE 补入新路线。已有远端数据库需在发布前单独补入新路线。
+
+### 前排画面
+
+云岭断崖的航拍底图 © swisstopo。山景与表面材质的来源见 [素材说明](assets/README.md)。场景中的水面、栈道、树冠、棚洞、站台均由程序构建，录屏应标明为三维模拟。每次修改轨道后需重新检查支撑净空和灯光位置。
+
+参考 [Epic 的接触阴影](https://dev.epicgames.com/documentation/unreal-engine/contact-shadows-in-unreal-engine) 和 [后期处理说明](https://dev.epicgames.com/documentation/unreal-engine/post-process-effects-in-unreal-engine)，渲染器结合太阳投影、局部深度遮蔽和前后帧重投影。参考 [曝光适应](https://dev.epicgames.com/documentation/unreal-engine/auto-exposure-in-unreal-engine?lang=en-US)，进出棚洞依里程渐变曝光。这里没有使用实时测光。水面用镜像相机，树影只在贴图加载后烘焙一次。游戏运行时无需访问这些网站。

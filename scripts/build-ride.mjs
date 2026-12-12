@@ -11,7 +11,23 @@ const previews = Object.fromEntries(
 );
 const root = resolve(import.meta.dirname, "..");
 const textures = {};
-for (const name of ["alps", "ground", "stone", "pineTexture", "branches"]) {
+for (const name of [
+  "alps",
+  "ground",
+  "stone",
+  "pineTexture",
+  "branches",
+  "basin",
+  "needles",
+  "wear",
+  "cast",
+  "stains",
+  "tread",
+  "roof",
+  "enamel",
+  "earth",
+  "workshop",
+]) {
   const bytes = await Bun.file(resolve(root, "lib/ride/assets/" + name + ".webp")).arrayBuffer();
   textures[name] = "data:image/webp;base64," + Buffer.from(bytes).toString("base64");
 }
