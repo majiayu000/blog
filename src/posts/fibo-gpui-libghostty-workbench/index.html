@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>用 GPUI 和 libghostty-vt 造原生 coding-agent 工作台：Fibo 的七个 crate 与四道门禁</title>
+<meta name="date" content="2026-12-14">
+<meta name="description" content="拆解 Fibo（v0.1.6，7 个 Rust crate、28 万行代码）如何拆分 GPUI 窗口、常驻 host daemon、libghostty-vt 终端与 WASM 侧栏插件，以及防回归的四道硬门禁：单一事实棘轮、800 行上限、撤销证明与指令数性能预算。">
+<meta name="tags" content="Agent 架构, Rust, Claude Code, Codex">
+<style>
+  :root { --fg:#18181b; --muted:#52525b; --accent:#0e7490; --border:#e4e4e7; --bg:#fafafa; --card:#ffffff; --code:#f4f4f5; }
+  * { box-sizing:border-box; }
+  body { font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif; color:var(--fg);
+         max-width:860px; margin:0 auto; padding:32px 20px 80px; line-height:1.82; background:var(--bg); }
+  h1 { font-size:1.68em; line-height:1.35; border-bottom:2px solid var(--accent); padding-bottom:12px; margin-bottom:12px; }
+  h2 { font-size:1.28em; margin-top:2.4em; border-left:4px solid var(--accent); padding-left:10px; line-height:1.4; }
+  h3 { font-size:1.06em; margin-top:1.7em; color:#0f172a; }
+  p { margin:.85em 0; }
+  table { border-collapse:collapse; width:100%; margin:16px 0; font-size:.88em; background:var(--card); }
+  th, td { border:1px solid var(--border); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f5f9; white-space:nowrap; font-weight:600; }
+  code { background:var(--code); padding:1px 5px; border-radius:4px; font-size:.87em; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  pre { background:#f4f4f5; border:1px solid var(--border); border-radius:6px; padding:12px 14px;
+        overflow-x:auto; font-size:.84em; line-height:1.6; }
+  pre code { background:none; padding:0; }
+  ul, ol { padding-left:1.5em; }
+  li { margin:6px 0; }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .back { display:inline-block; font-size:13.5px; color:var(--accent); border:1px solid var(--border);
+          border-radius:6px; padding:3px 12px; background:var(--card); margin:0 8px 20px 0; text-decoration:none; }
+  .meta { color:var(--muted); font-size:.9em; margin-bottom:18px; }
+  .note { border:1px solid var(--border); border-left:4px solid var(--accent); background:var(--card);
+          padding:12px 16px; margin:18px 0; color:var(--muted); font-size:.92em; }
+  .toc { background:var(--card); border:1px solid var(--border); border-radius:6px; padding:14px 20px; font-size:.93em; margin:18px 0; }
+  .toc ol { margin:8px 0 0; }
+  .toc li { margin:3px 0; }
+  .fig { margin:20px 0; background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px; }
+  .fig svg { width:100%; height:auto; display:block; }
+  .figcap { color:var(--muted); font-size:.86em; margin-top:10px; }
+</style>
+</head>
+<body>
+<a class="back" href="/">← 博客首页</a>
+
+<h1>用 GPUI 和 libghostty-vt 造原生 coding-agent 工作台：Fibo 的七个 crate 与四道门禁</h1>
+<p class="meta">核对对象：<a href="https://github.com/majiayu000/fibo">majiayu000/fibo</a>（前身 Mooring / Keepline，官网 <a href="https://fibo.page">fibo.page</a>），版本 <code>v0.1.6</code>，代码与统计快照取自 2026-12-14。</p>
+
+<div class="note">
+现状边界说明：Fibo 目前仍处于高强度自用打磨阶段（近 30 天超过 1,450 次提交），但截至 2026-12-14 外部采用信号很早期——GitHub 7 星、0 条外部 Issue/PR、<code>v0.1.6</code> 单版下载 21 次（最近 10 个版本合计 421 次）。本文记录的是仓库内已经落地的架构边界与自动化门禁，不代表外部留存已得到验证。
+</div>
+
+<nav class="toc">
+<strong>目录</strong>
+<ol>
+<li><a href="#problem">1. 为什么通用终端撑不住多 Agent 并行</a></li>
+<li><a href="#crates">2. 七个 crate 的拆分与第三方引擎取舍</a></li>
+<li><a href="#gates">3. 防止高频协作写烂的四道硬门禁</a></li>
+<li><a href="#perf-numbers">4. 性能门禁里打掉过的真实开销</a></li>
+<li><a href="#next">5. 下一步：停掉堆功能，进入 4 周外部冷启动验证</a></li>
+</ol>
+</nav>
+
+<h2 id="problem">1. 为什么通用终端撑不住多 Agent 并行</h2>
+
+<p>同时在 macOS 上跑 3 到 5 个 Claude Code 或 Codex CLI 会话时，通用终端（Ghostty、iTerm2、tmux）暴露出三个结构性缺口：第一，终端只知道进程还在输出，不知道哪个会话已经停在审批弹窗或等待人类回答；第二，窗口生命周期和后台会话绑在一起，或者离开电脑后手机端无法接手继续审批；第三，一旦在终端旁边叠上会话列表、改动预览和状态看板，Electron 或 Web 壳子在高频测试输出下很容易把主线程和空闲功耗拉高。</p>
+
+<p>Fibo 围绕这三点做了硬拆分：把真终端、后台宿主、共享状态规则、跨设备链路和 GPUI 窗口拆成独立 crate，让窗口成为常驻宿主的投影，并把状态一致性和帧预算直接写进 CI 门禁。</p>
+
+<h2 id="crates">2. 七个 crate 的拆分与第三方引擎取舍</h2>
+
+<p>截至 2026-12-14，Fibo 的 Rust workspace 包含 7 个 crate，共 1,052 个 <code>.rs</code> 文件、280,697 行 Rust 代码，另含 Expo 手机端目录 <code>mobile/</code> 和侧栏示例插件目录 <code>plugins/</code>。</p>
+
+<div class="fig">
+<svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fibo 七个 crate 分层关系图">
+  <rect x="8" y="8" width="744" height="234" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
+  <rect x="28" y="28" width="210" height="68" rx="8" fill="#ffffff" stroke="#0e7490" stroke-width="1.6"/>
+  <text x="133" y="54" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">fibo-app</text>
+  <text x="133" y="74" text-anchor="middle" font-size="11.5" fill="#475569">GPUI 原生窗口 · 112k 行</text>
+
+  <rect x="28" y="138" width="210" height="68" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.4"/>
+  <text x="133" y="164" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">mobile/ (Expo)</text>
+  <text x="133" y="184" text-anchor="middle" font-size="11.5" fill="#475569">手机审批与远端会话视图</text>
+
+  <rect x="284" y="28" width="210" height="68" rx="8" fill="#ffffff" stroke="#0e7490" stroke-width="1.6"/>
+  <text x="389" y="54" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">fibo-host</text>
+  <text x="389" y="74" text-anchor="middle" font-size="11.5" fill="#475569">常驻 Daemon + CLI · 110k 行</text>
+
+  <rect x="284" y="138" width="210" height="68" rx="8" fill="#ffffff" stroke="#0e7490" stroke-width="1.4"/>
+  <text x="389" y="164" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">fibo-remote / fibo-relay</text>
+  <text x="389" y="184" text-anchor="middle" font-size="11.5" fill="#475569">多机与手机加密中继 · 8.6k 行</text>
+
+  <rect x="536" y="28" width="196" height="54" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="634" y="51" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">fibo-core</text>
+  <text x="634" y="69" text-anchor="middle" font-size="11" fill="#475569">状态机 / 协议真源 · 35k 行</text>
+
+  <rect x="536" y="96" width="196" height="50" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.3"/>
+  <text x="634" y="118" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">fibo-platform</text>
+  <text x="634" y="135" text-anchor="middle" font-size="11" fill="#475569">OS 适配单接口 · 13.7k 行</text>
+
+  <rect x="536" y="160" width="196" height="50" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.3"/>
+  <text x="634" y="182" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">fibo-plugin-host</text>
+  <text x="634" y="199" text-anchor="middle" font-size="11" fill="#475569">WASM 沙盒侧栏 · 0.7k 行</text>
+
+  <line x1="238" y1="62" x2="284" y2="62" stroke="#0e7490" stroke-width="1.6"/>
+  <line x1="238" y1="172" x2="284" y2="172" stroke="#64748b" stroke-width="1.4"/>
+  <line x1="389" y1="96" x2="389" y2="138" stroke="#0e7490" stroke-width="1.4"/>
+  <line x1="494" y1="56" x2="536" y2="56" stroke="#0f766e" stroke-width="1.5"/>
+  <line x1="494" y1="74" x2="536" y2="120" stroke="#64748b" stroke-width="1.2"/>
+  <line x1="494" y1="84" x2="536" y2="184" stroke="#64748b" stroke-width="1.2"/>
+</svg>
+<p class="figcap">图 1：Fibo 的工作区 crate 分层。窗口进程 <code>fibo-app</code> 不直接持有会话生命周期，底层终端转义序列由 <code>.deps/libghostty-rs</code> 提供的 <code>libghostty-vt</code> 处理。</p>
+</div>
+
+<table>
+<thead>
+<tr>
+<th>Crate</th>
+<th>文件数 / 行数</th>
+<th>职责边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>crates/fibo-app</code></td>
+<td>404 / 112,365</td>
+<td>GPUI 原生桌面窗口、分屏终端视图、看板与主题渲染</td>
+</tr>
+<tr>
+<td><code>crates/fibo-host</code></td>
+<td>389 / 110,388</td>
+<td>后台常驻宿主 <code>fibo serve</code>、PTY 托管与终端内 CLI（<code>fibo --skill</code>）</td>
+</tr>
+<tr>
+<td><code>crates/fibo-core</code></td>
+<td>141 / 35,008</td>
+<td>数据模型、协议、状态规则（<code>status::of</code> 等）与插件格式单一真源</td>
+</tr>
+<tr>
+<td><code>crates/fibo-platform</code></td>
+<td>82 / 13,687</td>
+<td>按操作系统拆分单文件实现，向上只暴露统一平台接口</td>
+</tr>
+<tr>
+<td><code>crates/fibo-relay</code></td>
+<td>17 / 4,930</td>
+<td>手机端与多机连接中继服务</td>
+</tr>
+<tr>
+<td><code>crates/fibo-remote</code></td>
+<td>16 / 3,644</td>
+<td>跨机器及手机端复用同一套远端协议</td>
+</tr>
+<tr>
+<td><code>crates/fibo-plugin-host</code></td>
+<td>3 / 675</td>
+<td>在 WASM 沙盒内运行需要自定义逻辑的侧栏插件</td>
+</tr>
+</tbody>
+</table>
+
+<p>在图形栈和终端仿真器上，仓库没有自己从零造轮子。<code>crates/fibo-app/Cargo.toml</code> 直接锁定依赖 <code>.deps/zed/crates/gpui</code> 与 <code>.deps/libghostty-rs/crates/libghostty-vt</code>（通过 <code>./bootstrap.sh</code> 一次性拉取并用 Zig 0.16 构建）。终端转义序列、IME、真彩色与滚动区边界是长期长尾问题，复用 <code>libghostty-vt</code> 可以把工程精力留在 coding-agent 的状态判定、多机协同和会话恢复上。另一个独立开源仓 <code>majiayu000/rui</code> 虽也在探索 Rust GPU UI 框架，但核对 <code>Cargo.toml</code> 可以确认 Fibo 并未依赖 <code>rui</code>。</p>
+
+<p>历史兼容同样按实际用户数据保留边界。仓库从 Keepline 改名为 Mooring，又在 2026-11-13 将 crate、模块与程序名统一为 Fibo，但 <code>MOORING_*</code> 环境变量、<code>mooring://</code> 链接、旧安装目录 <code>~/.local/share/mooring-workbench</code> 以及手机中继路径 <code>/keepline</code> 均被刻意保留，避免已配对的手机端和旧终端 hook 升级后失效。</p>
+
+<h2 id="gates">3. 防止高频协作写烂的四道硬门禁</h2>
+
+<p>Fibo 近 30 天超过 1,450 次提交，大量功能与重构由 coding agent 在并行 worktree 中推进。高频迭代最容易引入四类退化：同一条状态被多处各自计算、单个源码文件膨胀失控、测试形同虚设、以及 UI 改动悄悄拉高每帧 CPU 开销。仓库把这四个问题全部改造成了无法靠口头约定绕过的自动化门禁。</p>
+
+<h3>3.1 单一事实所有者棘轮（<code>crates/fibo-core/tests/guard.rs</code>）</h3>
+
+<p>过去一个会话是否“要你处理”、叫什么名字、最后何时更新，曾在侧栏、看板、通知和手机端各写各的判断，连中文状态字都漂移出“出错 / 出错了”“工作中 / 干活中 / 在跑”“需要你 / 要你处理”多种写法。现在这些事实全部收拢到 <code>fibo-core</code>（<code>status::of</code>、<code>status::needs_you</code>、<code>session_title</code>、<code>session_updated</code>、<code>Status::label</code>），并由 <code>guard.rs</code> 用正则全仓扫描两类违规：</p>
+<ul>
+<li>在所有者模块之外直接读取 <code>.turn</code>、<code>.turn_started</code>、<code>.background</code>、<code>.title</code>、<code>.name</code>、<code>.updated</code> 或绘制实心大背景块（<code>solid-surface</code>，会遮挡半透明主题）。</li>
+<li>在业务代码里手写中文状态词而不是调用 <code>Status::label</code>。</li>
+</ul>
+<p>扫描结果按文件写入 <code>tests/guard-baseline.txt</code>。新增一处直接让测试失败；删掉旧违规后运行 <code>MOORING_GUARD_UPDATE=1 cargo test -p fibo-core --test guard</code> 只能把基线往下压，不能往上抬。</p>
+
+<h3>3.2 800 行源文件硬上限（<code>crates/fibo-core/tests/file_size.rs</code>）</h3>
+
+<p>编辑器 hook 只能拦住 Agent 的编辑调用，拦不住 shell 脚本或外部提交。<code>file_size.rs</code> 通过 <code>git ls-files</code> 检查全仓 30 余种后缀的源码文件，任何超过 800 行的文件直接失败。历史已超限文件登记在 <code>tests/file-size-baseline.txt</code>，同样遵循只准变短、不准变长的棘轮规则；如果想破例放宽，必须在 PR diff 里手改基线让审阅者一眼看到。</p>
+
+<h3>3.3 视觉前后对比与撤销证明（<code>scripts/visual-check.py</code>）</h3>
+
+<p>针对“看一眼新代码就宣称 UI 已修好”或“写了永远通过的假回归测试”，仓库提供了两个固定命令：</p>
+<pre><code># 在独立缓存 worktree 下编译 SHA^ 与 SHA，用同一份 fixture 渲染 compare.html
+python3 scripts/visual-check.py shots &lt;sha&gt; &lt;out&gt;
+
+# 验证当前测试在 SHA 通过，且把指定修复撤回后测试真的失败（编译报错不算测试失败）
+python3 scripts/visual-check.py guard &lt;sha&gt; &lt;test&gt; --undo &lt;file&gt; &lt;old&gt; &lt;new&gt;</code></pre>
+<p>构建完全隔离在 <code>~/Library/Caches/MooringVisual/check</code> 的独立 worktree 中，既不污染主 checkout，又能复用增量编译缓存。</p>
+
+<h3>3.4 退休指令数性能门禁（<code>scripts/perf-gate.py</code>）</h3>
+
+<p>同一份构建的 CPU 耗时在不同机器负载下可以波动 2.5 倍，拿 wall-clock 时间做 CI 性能门禁极易误报。<code>perf-gate.py</code> 在本机改测硬件 <strong>retired instructions（退休指令数，同构建波动低于 1%）</strong>，写入 <code>crates/fibo-app/perf-baseline.txt</code>；在没有硬件计数器的 CI 虚拟机上，则在同一进程内背靠背对比「单终端刷新」与「整窗全量重绘」的时间比值 <code>pane-share</code>（预算上限 <code>0.14</code>）。</p>
+
+<h2 id="perf-numbers">4. 性能门禁里打掉过的真实开销</h2>
+
+<p><code>scripts/perf-gate.py</code> 头部注释保留了一批从 2,000 会话工作区（<code>scripts/perf-fixture.py</code>）与 24 PTY 宿主接管场景里抓出来的真实退化数字：</p>
+
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>曾经测到的退化开销</th>
+<th>当前门禁约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单终端有新输出</td>
+<td>每帧顺带重绘整条侧栏，指令数放大到 7 倍（<code>pane-share</code> 逼近 1.0）；重绘 tab 条约 0.24M 指令/tab</td>
+<td>终端输出不得触发侧栏与 tab 条重绘，<code>pane-share &lt;= 0.14</code></td>
+</tr>
+<tr>
+<td>侧栏独立 rail 静止态</td>
+<td>rail 摆在栏侧而非浮层时，静止态每帧耗掉 129M 指令</td>
+<td>静止页面不得请求新帧，运动态 <code>frames-rail</code> / <code>frames-railrest</code> 均受 <code>BUDGET</code> 约束</td>
+</tr>
+<tr>
+<td>打开 5,000 文件的「看改动」面板</td>
+<td>每次绘制复制完整文件列表，单帧耗时 14 ms；终端输出触发面板重排</td>
+<td>缓存视图不得随终端输出重排，自身绘制纳入 <code>frames-changesdraw</code> 预算</td>
+</tr>
+<tr>
+<td>「设置 › 插件」卡片悬停</td>
+<td>鼠标指向单个动画卡片触发整页重排，单帧 79M 指令</td>
+<td>动画帧与透明/壁纸主题帧受预算约束，并校验动画确实在播放（防止静态图蒙混过关）</td>
+</tr>
+<tr>
+<td>高历史规模宿主接管</td>
+<td>老会话增多导致刷新与常驻内存线性增长</td>
+<td>24 PTY 接管（7,700 历史会话 / 5,000 不可见老会话 + 40 次日志追加）门禁 ACK 延迟与常驻内存</td>
+</tr>
+</tbody>
+</table>
+
+<p>除了桌面端门禁，手机端改动还需要走 <code>scripts/phone-walk.py</code> 与 <code>docs/phone-app/walkthrough.md</code> 的真机走查清单，把假 Agent 与 Web 预览漏掉的真机缺陷单独登记在 <code>docs/phone-app/real-device-findings.md</code>。</p>
+
+<h2 id="next">5. 下一步：停掉堆功能，进入 4 周外部冷启动验证</h2>
+
+<p>把工程纪律拉满并不自动等于产品被外部接受。截至 2026-12-14，Fibo 的代码体量和测试护栏已经远远超过它的外部采用度（7 星、0 外部 Issue/PR）。如果继续在内部自嗨堆大功能（如 PR/CI 面板、撤销轮次、手机推送、VoiceOver），风险是花数月打磨出只有作者本人习惯的工作台。</p>
+
+<p>接下来四周（截至 2027-01-11）的安排很明确：暂缓新增非阻塞型大功能，招募 5 到 10 位每天在 macOS 上并行运行 2 个以上 Claude Code 或 Codex 会话的外部开发者，按统一脚本观察 10 分钟冷启动卡点与第 7 天主动留存。若第 7 天仍有至少 3 人在日常使用并给出真实问题，再按外部反馈推进公开发布；若留存不足，就明确把 Fibo 降级为自用优先工具，不再为通用外部平台分散精力。</p>
+
+<p>如果你也在 macOS 上高频并行使用 Claude Code 或 Codex，可以直接从 <a href="https://fibo.page">fibo.page</a> 或 <code>brew install --cask majiayu000/tap/fibo</code> 试用，并把冷启动或日常使用中的任何问题直接提进 <a href="https://github.com/majiayu000/fibo/issues">GitHub Issues</a>。</p>
+
+</body>
+</html>

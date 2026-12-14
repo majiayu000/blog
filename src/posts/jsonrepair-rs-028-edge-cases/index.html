@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>17.7 万次下载背后：jsonrepair-rs 0.2.8 修掉的 12 个 JSON 解析边界</title>
+<meta name="date" content="2026-12-14">
+<meta name="description" content="复盘 jsonrepair-rs 从 v0.2.7 到 v0.2.8 之间合入的 12 项解析器与 CLI 修复：末尾内嵌引号、关键字前缀标签、Unicode 值边界、引号键接等号与 UTF-8 BOM 报错坐标，附真实测试用例、提交索引与发布验证边界。">
+<meta name="tags" content="Agent 工具链, Rust, LLM, JSON">
+<style>
+  :root { --fg:#18181b; --muted:#52525b; --accent:#0e7490; --border:#e4e4e7; --bg:#fafafa; --card:#ffffff; --code:#f4f4f5; }
+  * { box-sizing:border-box; }
+  body { font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif; color:var(--fg);
+         max-width:860px; margin:0 auto; padding:32px 20px 80px; line-height:1.82; background:var(--bg); }
+  h1 { font-size:1.68em; line-height:1.35; border-bottom:2px solid var(--accent); padding-bottom:12px; margin-bottom:12px; }
+  h2 { font-size:1.28em; margin-top:2.4em; border-left:4px solid var(--accent); padding-left:10px; line-height:1.4; }
+  h3 { font-size:1.06em; margin-top:1.7em; color:#0f172a; }
+  p { margin:.85em 0; }
+  table { border-collapse:collapse; width:100%; margin:16px 0; font-size:.88em; background:var(--card); }
+  th, td { border:1px solid var(--border); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1f5f9; white-space:nowrap; font-weight:600; }
+  code { background:var(--code); padding:1px 5px; border-radius:4px; font-size:.87em; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  pre { background:#f4f4f5; border:1px solid var(--border); border-radius:6px; padding:12px 14px;
+        overflow-x:auto; font-size:.84em; line-height:1.6; }
+  pre code { background:none; padding:0; }
+  ul, ol { padding-left:1.5em; }
+  li { margin:6px 0; }
+  blockquote { border-left:3px solid var(--accent); margin:16px 0; padding:10px 16px; color:var(--muted); background:var(--card); }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .back { display:inline-block; font-size:13.5px; color:var(--accent); border:1px solid var(--border);
+          border-radius:6px; padding:3px 12px; background:var(--card); margin:0 8px 20px 0; text-decoration:none; }
+  .meta { color:var(--muted); font-size:.9em; margin-bottom:18px; }
+  .note { border:1px solid var(--border); border-left:4px solid var(--accent); background:var(--card);
+          padding:12px 16px; margin:18px 0; color:var(--muted); font-size:.92em; }
+  .toc { background:var(--card); border:1px solid var(--border); border-radius:6px; padding:14px 20px; font-size:.93em; margin:18px 0; }
+  .toc ol { margin:8px 0 0; }
+  .toc li { margin:3px 0; }
+  .tag { display:inline-block; font-size:.78em; padding:1px 6px; border-radius:4px; background:#e0f2fe; color:#0369a1; font-family:ui-monospace,monospace; }
+</style>
+</head>
+<body>
+<a class="back" href="/">← 博客首页</a>
+
+<h1>17.7 万次下载背后：jsonrepair-rs 0.2.8 修掉的 12 个 JSON 解析边界</h1>
+<p class="meta">核对对象：<a href="https://github.com/majiayu000/jsonrepair-rs">majiayu000/jsonrepair-rs</a> <code>v0.2.7</code>（2026-11-16）至 <code>v0.2.8</code>（2026-12-14，提交 <code>39dac57</code>）。文中全部代码样例取自仓库提交历史与 <code>tests/</code> 回归用例，下载数取自 2026-12-14 crates.io API 快照。</p>
+
+<div class="note">
+统计边界说明：crates.io 记录的 177,293 次累计下载（近 90 天 129,194 次）包含 CI 缓存重建、镜像抓取和自动化构建，不能直接换算为活跃开发者人数。截至 2026-12-14，crates.io 反向依赖接口可见 4 个公开直接依赖 crate（<code>wecomx</code>、<code>mahbot</code>、<code>goosedump</code>、<code>obf-agent-core</code>），GitHub 仓库星标为 6。
+</div>
+
+<nav class="toc">
+<strong>目录</strong>
+<ol>
+<li><a href="#overview">1. 为什么在 0.2.7 之后一个月又切出 0.2.8</a></li>
+<li><a href="#embedded-quotes">2. 字符串末尾内嵌引号：值边界与数字扫描的解耦</a></li>
+<li><a href="#keywords-unicode">3. 关键字前缀与 Unicode 标签：词边界如何不误切</a></li>
+<li><a href="#syntax-edges">4. 引号键接等号、围栏尾逗号与正则斜杠</a></li>
+<li><a href="#bom-cli">5. UTF-8 BOM 坐标漂移与 CLI 缓冲刷新静默</a></li>
+<li><a href="#matrix">6. v0.2.8 全部 12 项修复索引</a></li>
+<li><a href="#release-verify">7. 发布验证与未覆盖边界</a></li>
+</ol>
+</nav>
+
+<h2 id="overview">1. 为什么在 0.2.7 之后一个月又切出 0.2.8</h2>
+
+<p><code>jsonrepair-rs</code> 是 JavaScript 库 <a href="https://github.com/josdejong/jsonrepair">josdejong/jsonrepair</a> 的 Rust 移植版本，用于在严格 JSON 解析失败前修复缺引号、尾逗号、注释、Python 关键字和截断输出。对下游来说，一个宽容修复库最怕出现两类问题：一类是漏修真实模型输出里的畸形片段，另一类是修过头，把原本合法的相邻字段或错误坐标改坏。</p>
+
+<p>2026 年 11 月 16 日发出 <code>v0.2.7</code> 后，在 11 月 26 日到 12 月 14 日之间，仓库陆续合入了 12 项针对解析器和 CLI 的单点修复（PR <code>#99</code> 与 <code>#101</code>–<code>#111</code>）。这些改动都没有改变公开 API、依赖约束或 Rust 1.70 最低版本要求，但在几个高频边界上修正了容易导致数据错位或误报的行为，因此在 12 月 14 日打包发布了 <code>v0.2.8</code>。</p>
+
+<h2 id="embedded-quotes">2. 字符串末尾内嵌引号：值边界与数字扫描的解耦</h2>
+
+<p>大模型在自然语言字段中嵌套双引号而忘记转义，是最常见的破损模式之一。Issue <code>#98</code>（PR <code>#99</code>，提交 <code>1ab20f4</code>）复现了一个之前会修坏的形态：未转义的引语刚好落在字符串值的末尾，例如 <code>["a "quote""]</code> 或 <code>{"text": "he said "hi" at the end"}</code>。</p>
+
+<p>旧版 <code>src/parser/string.rs</code> 存在两个耦合在一起的判断。第一，遇到连续双引号 <code>""</code> 时，扫描器把第一个引号当成当前字符串的结束符，导致后半截被拆成新的数组元素或对象键。第二，只要双引号后面紧跟数字字符，解析器就提前判定字符串已结束，哪怕那串数字并不是一个完整数值。修复拆成三步推进：先将超过 1,000 行的 <code>string.rs</code> 中的 JSONP/Mongo wrapper 解析抽离到独立模块 <code>src/parser/wrapper.rs</code>；随后在值位置追踪尚未闭合的内嵌引号，当 <code>""</code> 紧接 <code>,</code>、<code>}</code>、<code>]</code> 或输入末尾时将其留在字符串内部；最后把双引号后的数字预读改按完整数字语法扫描。</p>
+
+<p>这条规则很快遇到了三个必须守住的反例，全部补进了回归测试：</p>
+<ul>
+<li><strong>对象键不能套用值末尾规则</strong>：<code>{"a"b"","z":1}</code> 仍须修为 <code>{"a\"b":"","z":1}</code>，避免把空值吞进键名。</li>
+<li><strong>数字后的空白是合法值边界</strong>：<code>["a"2 true,"b"]</code> 中数字 <code>2</code> 后面跟的是空白与 <code>true</code>，预读不能跳过空白把三个值合并成一个字符串。</li>
+<li><strong>指数之外的符号仍是分隔符</strong>：<code>["a"2+Infinity,"b"]</code> 须按数字语法停在 <code>+</code> 之前，保留三个独立值。</li>
+</ul>
+
+<h2 id="keywords-unicode">3. 关键字前缀与 Unicode 标签：词边界如何不误切</h2>
+
+<p>宽容解析器同时支持两类语法：把 Python/JS 风格字面量（<code>True</code>、<code>False</code>、<code>None</code>、<code>NaN</code>、<code>Infinity</code>、<code>undefined</code>）规范化为 JSON 关键字，以及给裸写标识符补上双引号。这两套规则在“以关键字开头、但后面紧接连接符或扩展名的裸标签”上发生冲突，例如 <code>false-positive</code>、<code>NaN.csv</code>、<code>null@example.org</code>、<code>Infinity-分类</code>。</p>
+
+<p>在 <code>#103</code>（<code>3f9ba24</code>）和 <code>#108</code>（<code>c709242</code>）中，<code>src/parser/keyword.rs</code> 收紧了关键字匹配后的后缀判定，确保只有遇到合法值分隔符时才按字面量提交，否则整段退回为未加引号字符串。对应测试位于 <code>tests/keyword_label_tests.rs</code>：</p>
+
+<pre><code>// 关键字前缀不拆分裸标签（tests/keyword_label_tests.rs:4-23）
+"[false-positive, true-positive, true, false]"
+  -&gt; ["false-positive", "true-positive", true, false]
+
+"{file:None.txt,contact:null@example.org,ok:True}"
+  -&gt; {"file":"None.txt","contact":"null@example.org","ok":true}
+
+"callback(Infinity-分类,undefined.js)"
+  -&gt; ["Infinity-分类","undefined.js"]
+
+// 真正相邻的独立值仍保持拆分（tests/keyword_label_tests.rs:41-48）
+"[true-1,false.5]"          -&gt; [true,-1,false,0.5]
+"[True+Infinity,False+NaN]" -&gt; [true,null,false,null]
+"[True\"tag\",None 2]"      -&gt; [true,"tag",null, 2]</code></pre>
+
+<p>另一处对称缺口出在非 ASCII 标签。PR <code>#110</code>（<code>e786232</code>）更新了 <code>src/chars.rs</code> 中的边界预读，让多根值换行分隔、缺失冒号以及截断的多参数 wrapper 都能识别 Unicode 字母数字起始的裸标签，同时仍只把 ASCII <code>0-9</code> 视为 JSON 数字，避免把全角数字误转成数值类型。来自 <code>tests/unicode_value_tests.rs</code> 的真实样例：</p>
+
+<pre><code>"Paris\n北京\n上海"          -&gt; [\n"Paris",\n"北京",\n"上海"\n]
+"1,１２３,4"                 -&gt; [\n1,"１２３",4\n]
+"{\"city\" 北京}"            -&gt; {"city": "北京"}
+"{\"code\"１２３}"           -&gt; {"code":"１２３"}
+"callback(1,2\n東京"         -&gt; [\n[1,2],\n"東京"\n]</code></pre>
+
+<p>缺少明确分隔边界的输入（如 <code>"1 北京"</code>、全角冒号 <code>{"city"：北京}</code> 或裸组合附加符号 <code>"1\n\u{0301}e"</code>）仍按预期报错，不作猜测性拼接。</p>
+
+<h2 id="syntax-edges">4. 引号键接等号、围栏尾逗号与正则斜杠</h2>
+
+<p>其余几项解析修复集中在非标准分隔符与混合文本容器里，每项都对应明确的局部状态机漏洞：</p>
+
+<p><strong>引号键后跟等号（<code>#109</code>，<code>fdc08bd</code>）</strong>。解析器原本支持把配置文件式的 <code>=</code> 修成 <code>:</code>，但在截断对象里遇到带引号的键紧跟 <code>=</code> 时，会把后面的引号值吞进键名。修复把 <code>=</code> 识别补进 <code>src/parser/object.rs</code>，同时处理了另一种反例：键名本身包含等号、真正结束键的是后面的显式冒号。此时只对已经消费的键片段重试字符串解析，绝不向后跨字段扫冒号，也不重解析子对象。</p>
+
+<p><strong>单根围栏 JSON 的尾逗号（<code>#105</code>，<code>8e00dd7</code>）</strong>。当输入是 Markdown 代码块 <code>```json\n{},\n```</code> 时，根对象后的尾逗号容易触发多根值打包逻辑。<code>src/parser/toplevel.rs</code> 在围栏结束前检查尾部逗号，保留单一根对象类型，且在 <code>RepairOptions::strict()</code> 下仍拒绝返回 <code>StrictModeViolation</code>。</p>
+
+<p><strong>正则字符类内的斜杠与裸 CR 行注释（<code>#104</code> <code>78f7a80</code>、<code>#101</code> <code>395e1a6</code>）</strong>。前者在 <code>src/parser/format.rs</code> 中追踪正则字面量的 <code>[...]</code> 字符类状态，避免把方括号内的 <code>/</code> 误判为正则结束或注释起点；后者让 <code>//</code> 行注释在遇到单独 <code>\r</code> 时与 <code>\n</code> 一样终止，不再吞掉下一行数组元素。</p>
+
+<p><strong>混合大小写 URL 与尾小数点科学计数法（<code>#102</code> <code>a9feb1d</code>、<code>#106</code> <code>ec93783</code>）</strong>。未加引号 URL 在包含大写字母时不再提前截断并破坏后续字段；<code>src/parser/number.rs</code> 对形如小数点后直接跟完整指数（如 <code>1.e5</code>）的输入保持数值修复路径，不退化为错误切分。</p>
+
+<h2 id="bom-cli">5. UTF-8 BOM 坐标漂移与 CLI 缓冲刷新静默</h2>
+
+<p>这两处改动不改变修复结果字节，但直接影响上游定位错误和脚本可靠性。</p>
+
+<p>在 <code>#111</code>（<code>13ed46b</code>）之前，输入以 UTF-8 BOM（<code>\u{feff}</code>）开头时，解析器在跳过 BOM 后直接按剩余切片计算错误位置，导致 <code>position</code> 少算 1、第一行的 <code>column</code> 少算 1。修复没有改动解析主路径，只在 <code>src/lib.rs</code> 构造解析错误时把跳过的一个 BOM 字符加回偏移：<code>position + 1</code>，且仅在 <code>line == 1</code> 时给 <code>column + 1</code>。在 <code>tests/bom_location_tests.rs</code> 中，同一份 BOM 输入通过 <code>jsonrepair</code> 与流式接口 <code>jsonrepair_reader_to_writer</code> 返回完全一致的 <code>JsonRepairError</code>，而 <code>StrictModeViolation</code>（位置 <code>(0, 1, 1)</code>）和 <code>InputTooLarge</code>（位置 <code>(0, 0, 0)</code>）本就按原始输入计算，不受影响。</p>
+
+<p>CLI 端在 <code>#107</code>（<code>87561b0</code>）修掉了一个静默失败：<code>src/bin/jsonrepair.rs</code> 把修复后的 JSON 写入缓冲 <code>stdout</code> 后未检查最终 <code>flush()</code> 错误。遇到断管或满盘时，程序现在会向 <code>stderr</code> 输出包含 <code>failed to write repaired JSON</code> 的诊断信息并返回退出码 <code>1</code>。</p>
+
+<h2 id="matrix">6. v0.2.8 全部 12 项修复索引</h2>
+
+<table>
+<thead>
+<tr>
+<th>PR / 提交</th>
+<th>模块</th>
+<th>修复内容</th>
+<th>新增测试文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>#99</code> / <code>1ab20f4</code></td>
+<td><code>parser/string.rs</code><br><code>parser/wrapper.rs</code></td>
+<td>拆分 wrapper 模块；修复值末尾未转义内嵌引号，解耦数字与对象键边界（Fixes #98）</td>
+<td>既有测试扩展</td>
+</tr>
+<tr>
+<td><code>#101</code> / <code>395e1a6</code></td>
+<td><code>parser/mod.rs</code></td>
+<td><code>//</code> 行注释在 <code>\r</code> 与 <code>\n</code> 处同样终止</td>
+<td><code>comment_policy_tests.rs</code></td>
+</tr>
+<tr>
+<td><code>#102</code> / <code>a9feb1d</code></td>
+<td><code>parser/string.rs</code></td>
+<td>保留混合大小写裸 URL 及其后的字段边界</td>
+<td><code>repair_tests.rs</code></td>
+</tr>
+<tr>
+<td><code>#103</code> / <code>3f9ba24</code></td>
+<td><code>parser/keyword.rs</code></td>
+<td>保留带关键字前缀的未加引号 Unicode 标签</td>
+<td><code>repair_tests.rs</code></td>
+</tr>
+<tr>
+<td><code>#104</code> / <code>78f7a80</code></td>
+<td><code>parser/format.rs</code></td>
+<td>正则字符类 <code>[...]</code> 内的 <code>/</code> 不提前闭合</td>
+<td><code>comment_policy_tests.rs</code></td>
+</tr>
+<tr>
+<td><code>#105</code> / <code>8e00dd7</code></td>
+<td><code>parser/toplevel.rs</code></td>
+<td>Markdown 围栏 JSON 末尾逗号保留单根类型</td>
+<td><code>fenced_root_tests.rs</code></td>
+</tr>
+<tr>
+<td><code>#106</code> / <code>ec93783</code></td>
+<td><code>parser/number.rs</code></td>
+<td>尾小数点后紧跟完整指数保持数值解析</td>
+<td><code>number_regression_tests.rs</code></td>
+</tr>
+<tr>
+<td><code>#107</code> / <code>87561b0</code></td>
+<td><code>bin/jsonrepair.rs</code></td>
+<td>CLI 显式报告缓冲 <code>stdout</code> flush 失败并返回退出码 1</td>
+<td><code>cli_tests.rs</code></td>
+</tr>
+<tr>
+<td><code>#108</code> / <code>c709242</code></td>
+<td><code>parser/keyword.rs</code></td>
+<td>关键字前缀标签（如 <code>false-positive</code>、<code>NaN.csv</code>）保持为单个未加引号值</td>
+<td><code>keyword_label_tests.rs</code></td>
+</tr>
+<tr>
+<td><code>#109</code> / <code>fdc08bd</code></td>
+<td><code>parser/object.rs</code></td>
+<td>区分引号键后接 <code>=</code> 与键名内嵌 <code>=</code> 后接冒号</td>
+<td><code>repair_tests.rs</code></td>
+</tr>
+<tr>
+<td><code>#110</code> / <code>e786232</code></td>
+<td><code>chars.rs</code></td>
+<td>值边界、缺失冒号与截断 wrapper 支持 Unicode 字母数字标签</td>
+<td><code>unicode_value_tests.rs</code></td>
+</tr>
+<tr>
+<td><code>#111</code> / <code>13ed46b</code></td>
+<td><code>lib.rs</code></td>
+<td>UTF-8 BOM 前缀输入的解析错误坐标按原始输入计偏移</td>
+<td><code>bom_location_tests.rs</code></td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="release-verify">7. 发布验证与未覆盖边界</h2>
+
+<p><code>v0.2.8</code> 于 2026-12-14 发布至 crates.io（<a href="https://github.com/majiayu000/jsonrepair-rs/releases/tag/v0.2.8">GitHub Release</a>）。发布前在干净临时目录执行了全特性测试 <code>cargo test --all-features</code> 和 <code>cargo publish --dry-run</code>（打包 89 个文件，压缩后 133.3 KiB）；发布完成后在独立空白工程直接声明 <code>jsonrepair-rs = "=0.2.8"</code>，对 <code>#98</code> 末尾内嵌引号样例与 <code>#101</code> 裸 <code>\r</code> 注释样例实测通过。</p>
+
+<p>未覆盖的范围同样需要说清：流式 reader/writer 接口目前仍是缓冲实现，<code>0.2.8</code> 没有引入真正的增量流式解析；发版后的独立冒烟工程只实测了 <code>#98</code> 和 <code>#101</code> 两条样本，其余 10 项边界依赖仓库单元与集成测试套件覆盖，未在第三方生产流量的完整日志上做盲测回放。如果你的 Rust 项目已经依赖 <code>jsonrepair-rs 0.2.x</code>，运行 <code>cargo update -p jsonrepair-rs</code> 即可无破坏升级。</p>
+
+</body>
+</html>
