@@ -342,6 +342,7 @@
   <p>模型请求会携带你的问题、放进上下文的代码，以及工具执行结果，发到当前使用的模型服务端。<a href="https://code.claude.com/docs/en/data-usage">关闭遥测</a>后，完成任务所需的这些请求仍会发送。</p>
   <p>在 2.1.280 的代码里，我还找到了 Anthropic 事件批次接口和 Datadog 日志的发送路径。前者接收使用事件，后者接收一部分事件的副本及错误报告。能否发出，还要经过提供商、凭据、禁用设置和采样等条件的检查。<a href="https://code.claude.com/docs/en/network-config">官方网络文档</a>列出的两个 Datadog 接收地址，也分别对应运行事件和错误报告。</p>
   <p>OpenTelemetry 用来把监控日志和指标导出到配置的接收地址。这个地址可以由用户设置，也可以由组织的托管配置下发。它和 Anthropic 自己的运行遥测分开，配置方法见<a href="https://code.claude.com/docs/en/monitoring-usage">官方监控文档</a>。</p>
+  <p><strong>2026 年 12 月补记：</strong>从 Claude Code 2.1.348 起，登录 Claude 并启用 OpenTelemetry 导出时，即使没设 <code>OTEL_LOG_TOOL_DETAILS</code>，成本、Token 用量和 API 请求的监控数据仍可能在 <code>plugin.name</code> 和 <code>skill.name</code> 里显示第三方插件及其技能的原名。把 <code>OTEL_LOG_TOOL_DETAILS</code> 显式设为 <code>0</code>，可以隐藏这两个字段里的第三方名称；已配置的导出不会因此关闭。这条补记依据<a href="https://github.com/anthropics/claude-code/releases/tag/v2.1.348">版本说明</a>和<a href="https://code.claude.com/docs/en/monitoring-usage#cost-counter">官方监控文档</a>，没有重新抓包。</p>
   <figure class="flow-figure" aria-label="模型请求、Anthropic 事件、Datadog 日志与 OpenTelemetry 的发送路径">
     <figcaption><span class="fig-no">02</span> 模型请求、使用事件和监控日志的发送路径</figcaption>
     <div class="flow-root">Claude Code 2.1.280 <small>代码中查到的发送路径</small></div>
